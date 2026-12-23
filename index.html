@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>《没收》3D 原型 · 一节数学课</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --text:#e9eff7; --dim:#8fa0b3; --line:#26313f;
+  --red:#ff5f5f; --cyan:#3fe0c6; --gold:#ffcc66;
+}
+html,body{height:100%;overflow:hidden;background:#05080d}
+body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#vig{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 45%,transparent 40%,rgba(2,4,8,.55) 100%)}
+#redvig{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .4s;
+  background:radial-gradient(100% 80% at 50% 50%,transparent 45%,rgba(180,20,20,.5) 100%)}
+#redvig.on{opacity:1}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;top:0;left:0;right:0;z-index:10;padding:10px 12px 0;pointer-events:none}
+.hud-in{max-width:760px;margin:0 auto;background:rgba(8,13,20,.55);border:1px solid rgba(120,150,180,.16);
+  border-radius:14px;padding:8px 11px;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:7px}
+.hud-top{display:flex;align-items:center;gap:10px}
+.clock{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:var(--gold);letter-spacing:.5px}
+.timeline{display:flex;gap:4px;flex:1;justify-content:center}
+.dot{width:10px;height:10px;border-radius:3px;background:#1b2635;border:1px solid #263345;transition:.25s}
+.dot.done{background:#2d4a5e;border-color:#3d6480}
+.dot.now{background:var(--gold);border-color:var(--gold);box-shadow:0 0 10px rgba(255,204,102,.6)}
+.mute{background:none;border:1px solid var(--line);border-radius:8px;color:var(--dim);width:30px;height:25px;font-size:12px;cursor:pointer;pointer-events:auto}
+.bars{display:flex;gap:10px}
+.bar{flex:1;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.bar .lbl{width:24px;flex:none;letter-spacing:1px}
+.track{flex:1;height:7px;background:#131c27;border-radius:99px;overflow:hidden;border:1px solid #1d2938}
+.track>i{display:block;height:100%;width:0%;transition:width .3s,background .3s;border-radius:99px}
+#expBar{background:linear-gradient(90deg,#a83c3c,#ff5f5f)}
+#thrBar{background:linear-gradient(90deg,#1f8f83,#3fe0c6)}
+.bar .num{width:26px;text-align:right;font-family:ui-monospace,Consolas,monospace;color:#b9c6d6}
+.stats{display:flex;gap:12px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+.stats b{color:#c7d3e2;font-weight:600;font-family:ui-monospace,Consolas,monospace}
+
+/* ---------- 底部 ---------- */
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:0 12px calc(10px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:8px;max-width:760px;margin:0 auto}
+.subtitle{min-height:34px;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:13.5px;line-height:1.5;color:#dfe8f2;text-shadow:0 2px 12px rgba(0,0,0,.9);padding:0 6px}
+.subtitle .k{color:var(--gold)}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+.act{background:rgba(12,19,28,.72);border:1px solid rgba(120,150,180,.2);border-radius:12px;
+  padding:8px 10px;color:var(--text);text-align:left;cursor:pointer;transition:.15s;backdrop-filter:blur(8px);font-family:inherit}
+.act:hover:not(:disabled){border-color:rgba(150,190,230,.45);background:rgba(20,32,44,.82);transform:translateY(-1px)}
+.act:active:not(:disabled){transform:scale(.985)}
+.act:disabled{opacity:.32;cursor:not-allowed}
+.act .t{font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap}
+.act .s{font-size:10.5px;color:var(--dim);margin-top:2px}
+.act .tag{font-size:10px;color:var(--gold);border:1px solid rgba(120,95,40,.6);border-radius:99px;padding:1px 6px;font-weight:400;white-space:nowrap}
+.act.risk .t{color:#ffd2d2}
+.act.safe .t{color:#c3ece5}
+
+/* ---------- 弹层 ---------- */
+.modal{position:fixed;inset:0;background:rgba(3,6,10,.62);backdrop-filter:blur(9px);
+  display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal.on{display:flex;animation:fade .22s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;max-width:400px;background:rgba(11,17,26,.94);border:1px solid #223044;border-radius:18px;padding:16px;
+  max-height:88vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.75);animation:rise .24s cubic-bezier(.2,.8,.3,1)}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.sheet h2{font-size:15px;margin-bottom:4px}
+.sheet p{font-size:13px;color:#c3d0de;line-height:1.7}
+.ph-status{display:flex;justify-content:space-between;font-size:10px;color:#5f7b8f;
+  font-family:ui-monospace,Consolas,monospace;padding:0 4px 8px}
+.ph-card{background:#0a1219;border:1px solid #1b2a3a;border-radius:14px;overflow:hidden}
+.ph-hd{background:linear-gradient(180deg,#12202c,#0e1a26);padding:10px 12px;font-size:12px;color:#9fb3c6;
+  border-bottom:1px solid #1b2a3a;display:flex;justify-content:space-between}
+.msg{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid #131f2b;align-items:flex-start}
+.msg:last-child{border-bottom:none}
+.ava{width:26px;height:26px;border-radius:8px;background:#1d3040;color:#9fc3d6;font-size:11px;
+  display:flex;align-items:center;justify-content:center;flex:none;border:1px solid #29455c}
+.m-body{flex:1;min-width:0}
+.m-name{font-size:10px;color:#6d8298;margin-bottom:2px}
+.m-text{font-size:12.5px;color:#dbe6f1;line-height:1.5}
+.m-text.new::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
+.btn{display:block;width:100%;padding:11px;border-radius:11px;border:1px solid #2a3f55;background:#12202c;
+  color:var(--text);font-size:13.5px;cursor:pointer;transition:.15s;margin-top:8px;font-family:inherit}
+.btn:hover{border-color:#3f6182;background:#16283a}
+.btn.primary{background:linear-gradient(180deg,#1d4a3f,#14352c);border-color:#2c6b5c;color:#d6fff6}
+.btn.primary:hover{background:linear-gradient(180deg,#245a4c,#183f34)}
+.btn.ghost{background:transparent;border-color:#223044;color:var(--dim)}
+.btn.danger{background:linear-gradient(180deg,#3a1a1a,#2a1212);border-color:#6b2a2a;color:#ffd6d6}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.small{margin-top:4px;padding:7px;font-size:12px;width:auto;display:inline-block}
+
+.rank{font-size:26px;font-weight:800;letter-spacing:2px;text-align:center;margin:6px 0 2px;
+  background:linear-gradient(90deg,#ffcc66,#ff9e5e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rank.red{background:linear-gradient(90deg,#ff7b7b,#ff4d4d);-webkit-background-clip:text;background-clip:text}
+.rows{margin-top:12px;font-size:12.5px;color:#b9c6d6}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #1b2734}
+.row span:last-child{font-family:ui-monospace,Consolas,monospace;color:#e7eef6}
+.flavor{margin-top:12px;padding:10px 12px;border-left:3px solid #4a3d1c;background:#161b12;border-radius:0 8px 8px 0;
+  font-size:12px;color:#d8cba6;line-height:1.7}
+.float{position:fixed;font-size:13px;font-weight:700;pointer-events:none;z-index:80;animation:floatUp 1s ease-out forwards;text-shadow:0 2px 8px #000}
+@keyframes floatUp{0%{opacity:0;transform:translateY(6px)}20%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+.toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:90;pointer-events:none;
+  background:rgba(12,20,30,.94);border:1px solid #3a2b1c;color:#ffd9a0;font-size:12.5px;
+  padding:8px 16px;border-radius:99px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  animation:toastIn 1.7s ease forwards}
+@keyframes toastIn{0%{opacity:0;transform:translate(-50%,8px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-8px)}}
+#loading{position:fixed;inset:0;z-index:100;background:#05080d;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;color:#8fa0b3;font-size:13px}
+#loading .bar2{width:180px;height:3px;background:#16202c;border-radius:99px;overflow:hidden}
+#loading .bar2 i{display:block;height:100%;width:30%;background:linear-gradient(90deg,#3fe0c6,#59a9ff);
+  animation:load 1.1s infinite ease-in-out}
+@keyframes load{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media (max-width:520px){
+  .act{padding:7px 8px}
+  .act .t{font-size:12.5px}
+  .act .s{display:none}
+  .actions{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="redvig"></div>
+
+<div class="hud">
+  <div class="hud-in">
+    <div class="hud-top">
+      <div class="clock" id="clock">14:00</div>
+      <div class="timeline" id="timeline"></div>
+      <button class="mute" id="mute">🔊</button>
+    </div>
+    <div class="bars">
+      <div class="bar"><span class="lbl">暴露</span><div class="track"><i id="expBar"></i></div><span class="num" id="expNum">0</span></div>
+      <div class="bar"><span class="lbl">激情</span><div class="track"><i id="thrBar"></i></div><span class="num" id="thrNum">50</span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="subtitle" id="subtitle">老陈背对全班，粉笔在黑板上敲出规律的节奏。</div>
+  <div class="actions" id="actions"></div>
+</div>
+
+<div class="modal" id="modal"></div>
+<div id="loading"><div>正在搭建教室……</div><div class="bar2"><i></i></div></div>
+
+<script>
+"use strict";
+
+/* ================= 数据 ================= */
+const SEQ = ['board','board','patrol','question','call','lookdown','backdoor','dictation','patrol'];
+
+const LINE = {
+  board:     '老陈背对全班，粉笔在黑板上敲出规律的节奏。<span class="k">这是唯一的安全窗口。</span>',
+  patrol:    '老陈走下讲台，沿着过道慢慢巡视，皮鞋声越来越近。',
+  question:  '老陈突然停下："这道题，谁来？" 全班安静。',
+  call:      '老陈的手机响了。他走到窗边，压低声音说了句什么。',
+  lookdown:  '老陈低头看了一眼手机，眉头皱了起来。',
+  backdoor:  '后门的玻璃上，一张脸一闪而过。<span class="k">是班主任。</span>',
+  dictation: '"拿出听写本，听写！" 老陈敲了敲讲台。'
+};
+
+const MSGS = [
+  { id:'m1', from:'耗子', tag:'同桌', ava:'耗', text:'班主任在后门！！！', beat:1, expire:3 },
+  { id:'m2', from:'林小满', tag:'',   ava:'满', text:'今天放学……你有空吗？', beat:3, expire:5 },
+  { id:'m3', from:'高二(3)班', tag:'班群', ava:'群', text:'@全体成员 明天月考改到下午两点，别迟到。', beat:5, expire:7 }
+];
+
+const ACTIONS = [
+  { k:'idle',   t:'装死',         s:'假装在听课',        cls:'safe' },
+  { k:'look',   t:'看手机',       s:'瞄一眼',            cls:'risk', base:18 },
+  { k:'video',  t:'刷视频',       s:'就刷三十秒',        cls:'risk', base:35 },
+  { k:'toilet', t:'举手去厕所',   s:'安全回一条',        cls:'safe' },
+  { k:'relay',  t:'手机塞给同桌', s:'共犯成立',          cls:'safe' },
+  { k:'heater', t:'塞进暖气片',   s:'激情 ≥ 60',         cls:'risk', base:20 }
+];
+
+/* ================= 状态 ================= */
+let S = null;
+let renderedLine = -1;
+let audioCtx = null, muted = false;
+
+function initState(){
+  return {
+    beat:0, phase:'class', exposure:0, thrill:50, battery:80,
+    favor:55, strict:90,
+    used:{ toilet:false, relay:false, heater:false },
+    msgs: MSGS.map(m => ({ ...m, state:'waiting' })),
+    flags:{}, replies:0, busy:false, mode:'normal', caught:false
+  };
+}
+
+/* ================= 工具 ================= */
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=100) => Math.max(a, Math.min(b, v));
+const fmtTime = b => { const t = 14*60 + b*5; return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); };
+
+function mult(){ return ({board:.3,patrol:1.5,question:2,call:.5,lookdown:1.2,backdoor:3,dictation:99})[SEQ[S.beat]]; }
+function coverRate(){
+  let r = 0.10;
+  if (S.favor >= 60) r += 0.15;
+  if (S.flags.cushion) r += 0.20;
+  return Math.min(r, 0.45);
+}
+function dmg(base){ return Math.max(1, Math.round(base * mult() * (1 + S.thrill/200) * (1 - coverRate()))); }
+
+function costOf(a){
+  if (a.base) return '暴露 +' + dmg(a.base);
+  if (a.k === 'idle') return '暴露 −3';
+  if (a.k === 'toilet') return '安全回一条';
+  if (a.k === 'relay') return '暴露 −10';
+  return '';
+}
+
+/* ================= 音效 ================= */
+function beep(freq, dur, type='square', gain=0.04){
+  if (muted) return;
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+const sfxVibrate = () => { beep(70,.12,'square',.05); setTimeout(()=>beep(70,.12,'square',.05),140); };
+const sfxClick   = () => beep(880,.04,'sine',.02);
+const sfxGood    = () => { beep(660,.07,'sine',.04); setTimeout(()=>beep(990,.09,'sine',.04),70); };
+const sfxBad     = () => { beep(180,.18,'sawtooth',.05); setTimeout(()=>beep(120,.26,'sawtooth',.05),120); };
+const sfxCaught  = () => { beep(320,.15,'square',.06); setTimeout(()=>beep(200,.2,'square',.06),150); setTimeout(()=>beep(110,.5,'sawtooth',.07),340); };
+
+/* ================= 3D 场景 ================= */
+const scene3d = { ready:false };
+
+(function defineScene3d(){
+  let THREE = null;
+  let scene, camera, renderer, clock;
+  let teacher, armL, armR, head, legL, legR, hips;
+  let phone, phoneMat, backdoorFace, backdoorGroup, fanBlades, dust, dustGeo;
+  let camLook, camLookTarget;
+  let walkPhase = 0, prevPos = null, shakeT = 0, flashT = 0;
+  let curState = 'board';
+
+  scene3d.ready = false;
+
+  function init3d(){
+    THREE = window.THREE;
+    if (!THREE) return false;
+    clock = new THREE.Clock();
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0f16);
+    scene.fog = new THREE.FogExp2(0x0a0f16, 0.045);
+
+    const canvas = $('c');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
+    if ('toneMapping' in renderer){ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; }
+
+    camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.05, 60);
+    camera.position.set(0.25, 1.12, 2.15);
+    camLook = new THREE.Vector3(0, 1.5, -3.4);
+    camLookTarget = camLook.clone();
+
+    buildLights();
+    buildRoom();
+    buildDesks();
+    buildTeacher();
+    buildParticles();
+    buildPhone();
+
+    window.addEventListener('resize', onResize);
+    animate();
+    return true;
+  }
+
+  function onResize(){
+    if (!renderer) return;
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  }
+
+  /* ---------- 贴图 ---------- */
+  function canvasTex(w,h,draw){
+    const c = document.createElement('canvas'); c.width=w; c.height=h;
+    const x = c.getContext('2d'); draw(x,w,h);
+    const t = new THREE.CanvasTexture(c);
+    if ('encoding' in t) t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function floorTexture(){
+    return canvasTex(512,512,(x,w,h)=>{
+      x.fillStyle='#5d4230'; x.fillRect(0,0,w,h);
+      for(let i=0;i<8;i++){
+        const y=i*64;
+        x.fillStyle = i%2 ? '#634735' : '#5a3f2e';
+        x.fillRect(0,y,w,64);
+        x.strokeStyle='rgba(30,18,10,.55)'; x.lineWidth=2;
+        x.beginPath(); x.moveTo(0,y+64); x.lineTo(w,y+64); x.stroke();
+        for(let k=0;k<26;k++){
+          x.strokeStyle='rgba(30,18,10,'+(0.05+Math.random()*0.1)+')';
+          x.beginPath(); x.moveTo(Math.random()*w, y+Math.random()*64);
+          x.lineTo(Math.random()*w, y+Math.random()*64); x.stroke();
+        }
+      }
+    });
+  }
+
+  function wallTexture(){
+    return canvasTex(256,256,(x,w,h)=>{
+      x.fillStyle='#b9b09c'; x.fillRect(0,0,w,h);
+      for(let i=0;i<900;i++){
+        x.fillStyle='rgba(0,0,0,'+(Math.random()*0.05)+')';
+        x.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+      }
+      x.fillStyle='rgba(90,80,60,.10)';
+      for(let i=0;i<4;i++) x.fillRect(0, 60+i*50, w, 2);
+    });
+  }
+
+  function boardTexture(){
+    return canvasTex(1024,360,(x,w,h)=>{
+      x.fillStyle='#16302a'; x.fillRect(0,0,w,h);
+      for(let i=0;i<2600;i++){
+        x.fillStyle='rgba(255,255,255,'+(Math.random()*0.022)+')';
+        x.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+      }
+      x.fillStyle='rgba(232,238,232,.82)';
+      x.font='bold 40px "KaiTi","Kaiti SC",serif';
+      x.fillText('f(x) = sin(2x + π/3)', 54, 86);
+      x.font='bold 32px "KaiTi","Kaiti SC",serif';
+      x.fillStyle='rgba(232,238,232,.7)';
+      x.fillText('解：令 t = 2x + π/3', 54, 150);
+      x.fillText('则 f(x) 的周期 T = π', 54, 198);
+      x.fillText('∴ 单调递增区间为 [kπ − 5π/12 , kπ + π/12]', 54, 246);
+      x.fillStyle='rgba(255,214,120,.5)';
+      x.font='bold 28px "KaiTi","Kaiti SC",serif';
+      x.fillText('（第 3 题，必考）', 700, 320);
+      x.strokeStyle='rgba(240,240,230,.25)'; x.lineWidth=2;
+      x.beginPath(); x.moveTo(48,300); x.lineTo(760,300); x.stroke();
+    });
+  }
+
+  function bannerTexture(){
+    return canvasTex(1024,128,(x,w,h)=>{
+      x.fillStyle='#a51f1f'; x.fillRect(0,0,w,h);
+      x.fillStyle='rgba(255,255,255,.06)'; x.fillRect(0,0,w,20);
+      x.fillStyle='#ffd75e';
+      x.font='bold 64px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.textAlign='center'; x.textBaseline='middle';
+      x.fillText('好好学习　天天向上', w/2, h/2+4);
+    });
+  }
+
+  /* ---------- 灯光 ---------- */
+  function buildLights(){
+    const hemi = new THREE.HemisphereLight(0x9fc2ff, 0x3a2b1e, 0.8);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffd7a0, 2.4);
+    sun.position.set(-9, 6.5, 2.5);
+    sun.target.position.set(1.5, 0, -1.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024,1024);
+    sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
+    sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
+    sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 26;
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    scene.add(sun); scene.add(sun.target);
+
+    const fill = new THREE.DirectionalLight(0x8fb4ff, 0.5);
+    fill.position.set(3, 4, 4);
+    scene.add(fill);
+
+    const fluo = new THREE.PointLight(0xfff2d8, 1.2, 8, 2);
+    fluo.position.set(0, 2.9, -1.4);
+    scene.add(fluo);
+    const fluo2 = new THREE.PointLight(0xfff2d8, 0.7, 7, 2);
+    fluo2.position.set(0, 2.9, 1.6);
+    scene.add(fluo2);
+
+    // 黑板补光
+    const spot = new THREE.SpotLight(0xffe9c4, 1.0, 9, 0.85, 0.65, 1.4);
+    spot.position.set(0, 3.05, -2.4);
+    spot.target.position.set(0, 1.7, -3.55);
+    scene.add(spot); scene.add(spot.target);
+  }
+
+  /* ---------- 房间 ---------- */
+  function buildRoom(){
+    const wallTex = wallTexture();
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness:.95, metalness:0 });
+    const ceilMat = new THREE.MeshStandardMaterial({ color:0xbdb6a6, roughness:1 });
+
+    // 地板
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6.6,7.4),
+      new THREE.MeshStandardMaterial({ map: floorTexture(), roughness:.82, metalness:0 }));
+    floor.rotation.x = -Math.PI/2; floor.position.y = 0.001;
+    floor.receiveShadow = true; scene.add(floor);
+
+    // 天花板
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(6.6,7.4), ceilMat);
+    ceil.rotation.x = Math.PI/2; ceil.position.y = 3.2; scene.add(ceil);
+
+    // 前墙（黑板那面）
+    const front = box(6.6,3.2,0.12, wallMat);
+    front.position.set(0,1.6,-3.66); front.receiveShadow = true; scene.add(front);
+
+    // 后墙
+    const back = box(6.6,3.2,0.12, wallMat);
+    back.position.set(0,1.6,3.66); back.receiveShadow = true; scene.add(back);
+
+    // 右墙
+    const right = box(0.12,3.2,7.4, wallMat);
+    right.position.set(3.36,1.6,0); right.receiveShadow = true; scene.add(right);
+
+    // 左墙：留出三个窗洞（窗：z -2.05~-1.05 / -0.2~0.8 / 1.65~2.65，y 0.95~2.15）
+    const skirt = box(0.14,0.95,7.4, wallMat);
+    skirt.position.set(-3.36,0.475,0); skirt.receiveShadow = true; skirt.castShadow = true; scene.add(skirt);
+    const upper = box(0.14,1.05,7.4, wallMat);
+    upper.position.set(-3.36,2.675,0); upper.receiveShadow = true; upper.castShadow = true; scene.add(upper);
+    // 墙垛：[起,止]
+    [[-3.66,-2.05],[-1.05,-0.2],[0.8,1.65],[2.65,3.66]].forEach(([a,b])=>{
+      const p = box(0.14,1.2,(b-a), wallMat);
+      p.position.set(-3.36,1.55,(a+b)/2); p.castShadow = true; p.receiveShadow = true; scene.add(p);
+    });
+    // 窗框 + 玻璃
+    const glassMat = new THREE.MeshStandardMaterial({ color:0xdff0ff, transparent:true, opacity:0.18,
+      roughness:0.1, metalness:0, emissive:0x9fc4e8, emissiveIntensity:0.55, side:THREE.DoubleSide });
+    const frameMat = new THREE.MeshStandardMaterial({ color:0x8d9aa8, roughness:.7, metalness:.3 });
+    [[-2.05,-1.05],[-0.2,0.8],[1.65,2.65]].forEach(([a,b])=>{
+      const c = (a+b)/2, wdt = (b-a);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(wdt,1.2), glassMat);
+      glass.rotation.y = Math.PI/2; glass.position.set(-3.35,1.55,c); scene.add(glass);
+      const barH = box(0.08,0.06,wdt, frameMat); barH.position.set(-3.35,1.55,c); scene.add(barH);
+      const barV = box(0.08,1.2,0.06, frameMat); barV.position.set(-3.35,1.55,c); scene.add(barV);
+    });
+
+    // 黑板
+    const boardFrame = box(4.7,1.62,0.1, new THREE.MeshStandardMaterial({ color:0x6b4a2f, roughness:.8 }));
+    boardFrame.position.set(0,1.72,-3.57); scene.add(boardFrame);
+    const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.5,1.44),
+      new THREE.MeshStandardMaterial({ map: boardTexture(), roughness:.95 }));
+    boardMesh.position.set(0,1.72,-3.51); scene.add(boardMesh);
+
+    // 粉笔槽
+    const tray = box(4.5,0.05,0.12, new THREE.MeshStandardMaterial({ color:0x6b4a2f, roughness:.8 }));
+    tray.position.set(0,0.93,-3.44); scene.add(tray);
+
+    // 横幅
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.5,0.56),
+      new THREE.MeshStandardMaterial({ map: bannerTexture(), roughness:.9 }));
+    banner.position.set(0,2.78,-3.59); scene.add(banner);
+
+    // 讲台
+    const podium = box(1.2,0.95,0.6, new THREE.MeshStandardMaterial({ color:0x8a6a4a, roughness:.85 }));
+    podium.position.set(-2.35,0.475,-2.35); podium.castShadow = true; podium.receiveShadow = true; scene.add(podium);
+
+    // 日光灯
+    const tubeMat = new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xfff4dd, emissiveIntensity:2.2 });
+    [-1.4,1.4].forEach(z=>{
+      const tube = box(1.3,0.05,0.14, tubeMat);
+      tube.position.set(0,3.12,z); scene.add(tube);
+    });
+
+    // 吊扇
+    const fan = new THREE.Group();
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.08,10), new THREE.MeshStandardMaterial({color:0x555f6b,metalness:.6,roughness:.5}));
+    fan.add(hub);
+    fanBlades = new THREE.Group();
+    for(let i=0;i<3;i++){
+      const b = box(0.62,0.02,0.12, new THREE.MeshStandardMaterial({ color:0x8a939e, metalness:.5, roughness:.6 }));
+      b.position.x = 0.36;
+      b.rotation.y = 0;
+      const holder = new THREE.Group(); holder.rotation.y = i*Math.PI*2/3; holder.add(b); fanBlades.add(holder);
+    }
+    fan.add(fanBlades);
+    fan.position.set(0,3.02,-0.2);
+    scene.add(fan);
+
+    // 后门（右墙后侧）
+    backdoorGroup = new THREE.Group();
+    const doorMat = new THREE.MeshStandardMaterial({ color:0x7d8a71, roughness:.85 });
+    const door = box(0.06,2.1,0.92, doorMat);
+    door.position.set(3.3,1.05,2.55); backdoorGroup.add(door);
+    const dwin = new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.55),
+      new THREE.MeshStandardMaterial({ color:0x2a3a46, roughness:.3, metalness:.2, transparent:true, opacity:.85 }));
+    dwin.rotation.y = -Math.PI/2; dwin.position.set(3.26,1.62,2.55);
+    backdoorGroup.add(dwin);
+    backdoorFace = new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.4),
+      new THREE.MeshStandardMaterial({ color:0x0c0f14, emissive:0x883333, emissiveIntensity:0 }));
+    backdoorFace.rotation.y = -Math.PI/2; backdoorFace.position.set(3.27,1.6,2.55);
+    backdoorGroup.add(backdoorFace);
+    scene.add(backdoorGroup);
+  }
+
+  /* ---------- 课桌 ---------- */
+  function buildDesks(){
+    const woodMat = new THREE.MeshStandardMaterial({ color:0x9a7752, roughness:.8 });
+    const metalMat = new THREE.MeshStandardMaterial({ color:0x4a5560, metalness:.6, roughness:.5 });
+
+    function desk(x,z, seat){
+      const g = new THREE.Group();
+      const top = box(0.68,0.045,0.46, woodMat); top.position.y = 0.74; top.castShadow = true; top.receiveShadow = true; g.add(top);
+      const box2 = box(0.6,0.18,0.4, new THREE.MeshStandardMaterial({color:0x7d5f42, roughness:.85}));
+      box2.position.set(0,0.62,0); box2.castShadow = true; g.add(box2);
+      [[-0.28,-0.19],[0.28,-0.19],[-0.28,0.19],[0.28,0.19]].forEach(([lx,lz])=>{
+        const leg = box(0.04,0.74,0.04, metalMat); leg.position.set(lx,0.37,lz); leg.castShadow = true; g.add(leg);
+      });
+      if (seat){
+        const st = box(0.44,0.04,0.4, woodMat); st.position.set(0,0.46,-0.62); st.castShadow = true; g.add(st);
+        const sb = box(0.44,0.4,0.04, woodMat); sb.position.set(0,0.66,-0.83); sb.castShadow = true; g.add(sb);
+        [[-0.18,-0.44],[0.18,-0.44],[-0.18,-0.8],[0.18,-0.8]].forEach(([lx,lz])=>{
+          const leg = box(0.035,0.46,0.035, metalMat); leg.position.set(lx,0.23,lz); leg.castShadow = true; g.add(leg);
+        });
+      }
+      g.position.set(x,0,z);
+      scene.add(g);
+    }
+
+    const rows = [1.0, -0.15, -1.3, -2.45];
+    const cols = [-1.75, 0.0, 1.75];
+    rows.forEach((z,ri)=>{
+      cols.forEach((x,ci)=>{
+        if (ri === 0 && ci === 1) return; // 自己的座位留空，由前景桌代替
+        desk(x,z, true);
+      });
+    });
+
+    // 自己的桌子（离镜头最近）
+    const myDesk = new THREE.Group();
+    const top = box(0.78,0.05,0.5, new THREE.MeshStandardMaterial({ color:0x97744f, roughness:.8 }));
+    top.position.y = 0.74; top.castShadow = true; top.receiveShadow = true; myDesk.add(top);
+    const body = box(0.7,0.2,0.44, new THREE.MeshStandardMaterial({ color:0x7a5c40, roughness:.85 }));
+    body.position.y = 0.6; myDesk.add(body);
+    // 书堆
+    const bookCols = [0xc0563f, 0x3f6ba0, 0x53794a, 0xc9a04a];
+    for(let i=0;i<4;i++){
+      const bk = box(0.26,0.035,0.19, new THREE.MeshStandardMaterial({ color:bookCols[i], roughness:.9 }));
+      bk.position.set(-0.24+ (i%2)*0.01, 0.79 + i*0.037, -0.02);
+      bk.rotation.y = (i-1.5)*0.12; bk.castShadow = true; myDesk.add(bk);
+    }
+    // 笔袋
+    const pencil = box(0.16,0.05,0.06, new THREE.MeshStandardMaterial({ color:0x2f3f52, roughness:.8 }));
+    pencil.position.set(0.24,0.79,0.06); pencil.rotation.y=0.3; myDesk.add(pencil);
+    myDesk.position.set(0.1,0,1.25);
+    scene.add(myDesk);
+  }
+
+  function box(w,h,d,m){ const g = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m); return g; }
+
+  /* ---------- 老师 ---------- */
+  function buildTeacher(){
+    teacher = new THREE.Group();
+    hips = new THREE.Group(); hips.position.y = 0.88; teacher.add(hips);
+
+    const pants = new THREE.MeshStandardMaterial({ color:0x2c3340, roughness:.95 });
+    const shirt = new THREE.MeshStandardMaterial({ color:0xdfe3e8, roughness:.9 });
+    const skin  = new THREE.MeshStandardMaterial({ color:0xe6bd94, roughness:.85 });
+    const hairM = new THREE.MeshStandardMaterial({ color:0x191a1f, roughness:.9 });
+
+    function limb(w,h,d,m,px,py,pz){
+      const pivot = new THREE.Group(); pivot.position.set(px,py,pz);
+      const mesh = box(w,h,d,m); mesh.position.y = -h/2; mesh.castShadow = true;
+      pivot.add(mesh); return pivot;
+    }
+
+    legL = limb(0.15,0.86,0.17, pants, -0.11, 0, 0);
+    legR = limb(0.15,0.86,0.17, pants,  0.11, 0, 0);
+    hips.add(legL, legR);
+
+    const torso = box(0.42,0.54,0.24, shirt);
+    torso.position.y = 1.2; torso.castShadow = true; teacher.add(torso);
+    const collar = box(0.2,0.06,0.2, shirt); collar.position.y = 1.46; teacher.add(collar);
+
+    head = new THREE.Group(); head.position.y = 1.6; teacher.add(head);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 9), skin);
+    skull.castShadow = true; head.add(skull);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 9, 0, Math.PI*2, 0, Math.PI*0.55), hairM);
+    hair.position.y = 0.012; head.add(hair);
+    // 眼镜
+    const glassMat = new THREE.MeshStandardMaterial({ color:0x2a2f38, roughness:.4, metalness:.6 });
+    [-0.055,0.055].forEach(x=>{
+      const frame = box(0.052,0.052,0.01, glassMat); frame.position.set(x,0.01,0.128); head.add(frame);
+    });
+    // 眼睛
+    const eyeMat = new THREE.MeshStandardMaterial({ color:0x14161a });
+    [-0.05,0.05].forEach(x=>{
+      const e = box(0.02,0.02,0.01, eyeMat); e.position.set(x,0.012,0.132); head.add(e);
+    });
+
+    armL = limb(0.11,0.5,0.12, shirt, -0.27, 1.4, 0);
+    armR = limb(0.11,0.5,0.12, shirt,  0.27, 1.4, 0);
+    teacher.add(armL, armR);
+
+    // 手里可能拿着的手机
+    phoneMat = phoneMat || null;
+    teacher.position.set(-0.35, 0, -2.92);
+    teacher.rotation.y = Math.PI;
+    scene.add(teacher);
+    prevPos = teacher.position.clone();
+  }
+
+  /* ---------- 桌上的手机 ---------- */
+  function buildPhone(){
+    phone = new THREE.Group();
+    const body = box(0.075,0.012,0.15, new THREE.MeshStandardMaterial({ color:0x14181e, roughness:.4, metalness:.5 }));
+    phone.add(body);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.064,0.128),
+      new THREE.MeshStandardMaterial({ color:0x0a0f14, emissive:0x2b6f66, emissiveIntensity:0.5 }));
+    screen.rotation.x = -Math.PI/2; screen.position.y = 0.008; phone.add(screen);
+    phone.userData.screen = screen;
+    phone.position.set(0.24, 0.775, 1.16);
+    phone.rotation.y = -0.35;
+    scene.add(phone);
+  }
+
+  /* ---------- 尘埃 ---------- */
+  function buildParticles(){
+    const N = 420;
+    dustGeo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N*3);
+    for(let i=0;i<N;i++){
+      pos[i*3]   = -3.2 + Math.random()*6.2;
+      pos[i*3+1] = 0.3 + Math.random()*2.6;
+      pos[i*3+2] = -3.2 + Math.random()*6.2;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    const sprite = canvasTex(32,32,(x,w,h)=>{
+      const g = x.createRadialGradient(16,16,0,16,16,16);
+      g.addColorStop(0,'rgba(255,245,220,1)');
+      g.addColorStop(1,'rgba(255,245,220,0)');
+      x.fillStyle=g; x.fillRect(0,0,w,h);
+    });
+    const mat = new THREE.PointsMaterial({ map:sprite, size:0.028, transparent:true, opacity:0.55,
+      depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true });
+    dust = new THREE.Points(dustGeo, mat);
+    scene.add(dust);
+  }
+
+  /* ---------- 每帧更新 ---------- */
+  const smooth = (cur,tgt,k,dt) => cur + (tgt-cur)*(1-Math.exp(-k*dt));
+  function lerpAngle(a,b,t){
+    let d = ((b-a+Math.PI)%(Math.PI*2)) - Math.PI;
+    if (d < -Math.PI) d += Math.PI*2;
+    return a + d*t;
+  }
+
+  function teacherTarget(t){
+    switch(curState){
+      case 'board':     return { x:-0.35, z:-2.92, ry:Math.PI,     aR:-1.55, aL:0.18, hd:0.06 };
+      case 'patrol':    return { x: Math.sin(t*0.55)*1.55, z:-0.85, ry:0.25,  aR:0.12,  aL:0.12, hd:0.0 };
+      case 'question':  return { x:0.15,  z:-1.75, ry:0.0,         aR:-2.35, aL:0.15, hd:-0.05 };
+      case 'call':      return { x:-2.5,  z:-1.55, ry:Math.PI*0.62, aR:-2.0, aL:0.1,  hd:0.05 };
+      case 'lookdown':  return { x:0.1,   z:-1.65, ry:0.0,         aR:-1.25, aL:0.1,  hd:0.55 };
+      case 'backdoor':  return { x:0.1,   z:-1.65, ry:0.0,         aR:-0.2,  aL:0.1,  hd:0.1 };
+      case 'dictation': return { x:0.1,   z:-2.15, ry:Math.PI*0.88, aR:-1.0,  aL:-1.0, hd:0.18 };
+      default:          return { x:-0.35, z:-2.92, ry:Math.PI,     aR:-1.55, aL:0.18, hd:0.06 };
+    }
+  }
+
+  function updateTeacher(dt,t){
+    const tg = teacherTarget(t);
+    const k = 1-Math.exp(-3.2*dt);
+    teacher.position.x = smooth(teacher.position.x, tg.x, 3.2, dt);
+    teacher.position.z = smooth(teacher.position.z, tg.z, 3.2, dt);
+    teacher.rotation.y = lerpAngle(teacher.rotation.y, tg.ry, k);
+
+    const speed = prevPos ? teacher.position.distanceTo(prevPos)/Math.max(dt,0.001) : 0;
+    prevPos.copy(teacher.position);
+    const walking = speed > 0.25;
+
+    if (walking) walkPhase += dt*9;
+    const swing = walking ? Math.sin(walkPhase)*0.55 : 0;
+    legL.rotation.x = smooth(legL.rotation.x, -swing, 10, dt);
+    legR.rotation.x = smooth(legR.rotation.x,  swing, 10, dt);
+
+    const writeOsc = curState === 'board' ? Math.sin(t*7.5)*0.18 : 0;
+    armR.rotation.x = smooth(armR.rotation.x, tg.aR + writeOsc, 8, dt);
+    armL.rotation.x = smooth(armL.rotation.x, tg.aL, 8, dt);
+    if (walking){ armL.rotation.x = smooth(armL.rotation.x, swing*0.4, 10, dt); }
+    head.rotation.x = smooth(head.rotation.x, tg.hd, 8, dt);
+
+    // 后窗：老师消失，门上出现一张脸
+    if (curState === 'backdoor'){
+      teacher.visible = false;
+      backdoorFace.material.emissiveIntensity = 1.6 + Math.sin(t*9)*0.5;
+    } else {
+      teacher.visible = true;
+      backdoorFace.material.emissiveIntensity = smooth(backdoorFace.material.emissiveIntensity, 0, 6, dt);
+    }
+  }
+
+  function updateCamera(dt,t){
+    camLook.lerp(camLookTarget, 1-Math.exp(-3.0*dt));
+    const swayX = Math.sin(t*0.7)*0.012;
+    const swayY = Math.sin(t*1.13)*0.006;
+    camera.position.set(0.25 + swayX, 1.12 + swayY, 2.15);
+    if (shakeT > 0){
+      shakeT -= dt;
+      camera.position.x += (Math.random()-0.5)*0.035;
+      camera.position.y += (Math.random()-0.5)*0.03;
+    }
+    camera.lookAt(camLook);
+  }
+
+  function updateDust(t){
+    if (!dust) return;
+    const p = dustGeo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      let y = p.getY(i) + 0.0007;
+      if (y > 2.9) y = 0.3;
+      p.setY(i, y);
+      p.setX(i, p.getX(i) + Math.sin(t*0.3 + i)*0.0004);
+    }
+    p.needsUpdate = true;
+  }
+
+  function animate(){
+    requestAnimationFrame(animate);
+    if (!renderer) return;
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+    updateTeacher(dt,t);
+    updateCamera(dt,t);
+    updateDust(t);
+    if (fanBlades) fanBlades.rotation.y += dt*2.2;
+    if (phone && phone.userData.screen){
+      const lit = S && S.msgs.some(m => m.state === 'pending');
+      phone.userData.screen.material.emissiveIntensity = lit ? (1.6 + Math.sin(t*8)*0.8) : 0.35;
+    }
+    renderer.render(scene, camera);
+  }
+
+  /* ---------- 对外接口 ---------- */
+  scene3d.init = init3d;
+  scene3d.setTeacher = function(name){
+    curState = name;
+    if (!camLookTarget) return;
+    const rv = $('redvig');
+    if (name === 'backdoor'){
+      if (rv) rv.classList.add('on');
+      setTimeout(()=>{ if (rv) rv.classList.remove('on'); }, 1400);
+      camLookTarget.set(3.2, 1.5, 2.45);
+    } else {
+      camLookTarget.set(0, 1.5, -3.4);
+    }
+    if (name === 'question') camLookTarget.set(0.15, 1.5, -2.2);
+  };
+  scene3d.lookPhone = function(){
+    if (!camLookTarget) return;
+    camLookTarget.set(0.24, 0.78, 1.16);
+  };
+  scene3d.lookBoard = function(){
+    if (!camLookTarget) return;
+    camLookTarget.set(0, 1.5, -3.4);
+  };
+  scene3d.shake = function(ms){ shakeT = (ms||400)/1000; };
+  scene3d.buzz = function(){
+    if (!phone) return;
+    const t0 = performance.now();
+    const base = { x:0.24, z:1.16 };
+    (function bump(){
+      const dt2 = performance.now() - t0;
+      if (dt2 > 700) { phone.position.x = base.x; phone.position.z = base.z; return; }
+      phone.position.x = base.x + Math.sin(dt2*0.06)*0.006;
+      phone.position.z = base.z + Math.cos(dt2*0.05)*0.004;
+      requestAnimationFrame(bump);
+    })();
+  };
+})();
+
+/* ================= 渲染 ================= */
+function render(){
+  if (!S) return;
+  $('clock').textContent = fmtTime(S.beat);
+  $('expNum').textContent = S.exposure;
+  $('thrNum').textContent = S.thrill;
+  $('expBar').style.width = S.exposure + '%';
+  $('thrBar').style.width = S.thrill + '%';
+  $('expBar').style.background = S.exposure >= 80 ? 'linear-gradient(90deg,#b52a2a,#ff2d2d)' : 'linear-gradient(90deg,#a83c3c,#ff5f5f)';
+
+  $('stats').innerHTML =
+    '电量 <b>' + S.battery + '%</b> · 同桌好感 <b>' + S.favor + '</b> · 老陈严厉 <b>' + S.strict + '</b> · 已回 <b>' + S.replies + '/3</b>';
+
+  const dots = SEQ.map((_,i)=>{
+    const cls = i < S.beat ? 'done' : (i === S.beat ? 'now' : '');
+    return '<span class="dot ' + cls + '"></span>';
+  }).join('');
+  $('timeline').innerHTML = dots;
+
+  if (S.phase === 'class'){
+    if (renderedLine !== S.beat){ $('subtitle').innerHTML = LINE[SEQ[S.beat]]; renderedLine = S.beat; }
+    renderActions();
+  }
+}
+
+function renderActions(){
+  const box = $('actions');
+  box.innerHTML = '';
+  ACTIONS.forEach(a => {
+    let disabled = false, reason = '';
+    if (S.busy) disabled = true;
+    if ((a.k === 'look' || a.k === 'video') && S.battery <= 0){ disabled = true; reason = '没电了'; }
+    if (a.k === 'toilet' && S.used.toilet){ disabled = true; reason = '去过了'; }
+    if (a.k === 'relay' && S.used.relay){ disabled = true; reason = '用过了'; }
+    if (a.k === 'heater'){
+      if (S.used.heater){ disabled = true; reason = '用过了'; }
+      else if (S.thrill < 60){ disabled = true; reason = '不够疯'; }
+    }
+    const b = document.createElement('button');
+    b.className = 'act ' + a.cls;
+    b.disabled = disabled;
+    let sub = a.s;
+    if (a.k === 'look') sub = '回复再 +' + dmg(25);
+    b.innerHTML =
+      '<div class="t"><span>' + a.t + '</span><span class="tag">' + (disabled ? reason : costOf(a)) + '</span></div>' +
+      '<div class="s">' + sub + '</div>';
+    b.onclick = () => act(a.k);
+    box.appendChild(b);
+  });
+}
+
+/* ================= 动作 ================= */
+function act(k){
+  if (!S || S.phase !== 'class' || S.busy) return;
+  S.busy = true;
+  sfxClick();
+  const st = SEQ[S.beat];
+
+  if (k === 'idle'){
+    addExp(-3); S.thrill = clamp(S.thrill - 2);
+    say('你低下头，把脸埋进课本。什么也没发生。');
+    return finish();
+  }
+
+  if (k === 'look'){
+    if (st === 'dictation'){ return caughtNow('听写的时候，你居然掏出手机。'); }
+    addExp(dmg(18)); S.thrill = clamp(S.thrill + 8); S.battery -= 8;
+    if (checkCaught()) return finish();
+    scene3d.lookPhone();
+    setTimeout(()=>openPhone('normal'), 260);
+    return;
+  }
+
+  if (k === 'video'){
+    if (st === 'dictation'){ return caughtNow('听写的时候，你居然掏出手机。'); }
+    addExp(dmg(35)); S.thrill = clamp(S.thrill + 18); S.battery -= 15;
+    say('你点开一个短视频。声音忘了关小。');
+    return finish();
+  }
+
+  if (k === 'toilet'){
+    S.used.toilet = true;
+    addExp(-15); S.thrill = clamp(S.thrill + 2);
+    say('"老师，我想上厕所。" 老陈挥挥手。你走进隔间，锁上门。');
+    scene3d.lookPhone();
+    setTimeout(()=>openPhone('toilet'), 260);
+    return;
+  }
+
+  if (k === 'relay'){
+    S.used.relay = true;
+    addExp(-10); S.thrill = clamp(S.thrill + 5);
+    S.favor = clamp(S.favor + 5);
+    S.flags.relay = true;
+    say('你把手机从桌下推过去。耗子愣了一下，接住，塞进了自己的笔袋。');
+    return finish();
+  }
+
+  if (k === 'heater'){
+    S.used.heater = true;
+    addExp(dmg(20)); S.thrill = clamp(S.thrill + 15);
+    S.flags.heater = true;
+    say('你趁老陈写板书的空档，把手机塞进了暖气片的缝里。手指被烫了一下。');
+    return finish();
+  }
+}
+
+function addExp(v){
+  if (!v) return;
+  const before = S.exposure;
+  S.exposure = clamp(S.exposure + v);
+  floatNum(v, before);
+  if (v > 60) S.caught = true;
+  render();
+  if (v > 0){
+    sfxBad();
+    scene3d.shake(420);
+  }
+}
+
+function checkCaught(){
+  if (S.exposure >= 100) S.caught = true;
+  return S.caught;
+}
+
+function finish(){
+  if (S.phase !== 'class') return;
+  S.busy = false;
+  if (checkCaught()) return office();
+  S.msgs.forEach(m => {
+    if (m.state === 'pending' && m.expire === S.beat){
+      m.state = 'expired';
+      addExp(12);
+      toast('手机在兜里震个不停 · 暴露 +12');
+    }
+  });
+  if (checkCaught()) return office();
+  S.beat++;
+  if (S.beat >= 9) return endClass();
+  S.thrill = clamp(S.thrill - 2);
+  startBeat();
+}
+
+function startBeat(){
+  S.busy = false;
+  scene3d.lookBoard();
+  scene3d.setTeacher(SEQ[S.beat]);
+  S.msgs.forEach(m => {
+    if (m.state === 'waiting' && m.beat === S.beat){
+      m.state = 'pending';
+      sfxVibrate();
+      scene3d.buzz();
+    }
+  });
+  render();
+  if (S.msgs.some(m=>m.state==='pending')) {
+    setTimeout(()=>say('手机在桌上震了一下。<span class="k">有人在找你。</span>'), 300);
+  }
+}
+
+/* ================= 手机界面 ================= */
+function openPhone(mode){
+  S.mode = mode;
+  const toiletUsed = S.msgs.some(x => x.toilet);
+  const list = S.msgs.filter(m => m.state === 'pending' || m.state === 'read' || m.state === 'replied');
+  const rows = list.length ? list.map(m => {
+    const isNew = m.state === 'pending';
+    const done = m.state === 'replied';
+    const canReply = !done && !(mode === 'toilet' && toiletUsed);
+    const btnLabel = mode === 'toilet' ? '回复（安全）' : '回复 +' + dmg(25) + ' 暴露';
+    const btn = done ? '' : (canReply
+      ? '<button class="btn small" data-reply="' + m.id + '">' + btnLabel + '</button>'
+      : '<div style="margin-top:4px;font-size:11px;color:#5f7b8f">（厕所里只能回一条）</div>');
+    return '<div class="msg">' +
+      '<div class="ava">' + m.ava + '</div>' +
+      '<div class="m-body">' +
+        '<div class="m-name">' + m.from + (m.tag ? ' · ' + m.tag : '') + (done ? ' · 已回复' : '') + '</div>' +
+        '<div class="m-text' + (isNew ? ' new' : '') + '">' + m.text + '</div>' +
+        btn +
+      '</div></div>';
+  }).join('') : '<div class="msg"><div class="m-body"><div class="m-text" style="color:#6d8298">没有新消息。</div></div></div>';
+
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<div class="ph-status"><span>14:' + String((S.beat*5)%60).padStart(2,'0') + ' · 4G</span><span>电量 ' + S.battery + '%</span></div>' +
+      '<div class="ph-card">' +
+        '<div class="ph-hd"><span>消息</span><span>' + (mode === 'toilet' ? '隔间 · 信号 2 格' : '亮度 30%') + '</span></div>' +
+        rows +
+      '</div>' +
+      (mode === 'toilet' ? '<p style="margin-top:10px;font-size:12px;color:#8b9aab">在厕所里，只能安全地回<span style="color:#ffcc66">一条</span>。剩下的，回教室再说。</p>' : '') +
+      '<button class="btn ghost" id="closePhone">收起手机</button>' +
+    '</div>';
+  q.classList.add('on');
+
+  q.querySelectorAll('[data-reply]').forEach(b => b.onclick = () => reply(b.getAttribute('data-reply')));
+  $('closePhone').onclick = () => { closeModal(); scene3d.lookBoard(); finish(); };
+  if (list.some(m => m.state === 'pending')) sfxVibrate();
+  S.msgs.forEach(m => { if (m.state === 'pending') m.state = 'read'; });
+}
+
+function reply(id){
+  const m = S.msgs.find(x => x.id === id);
+  if (!m || m.state === 'replied') return;
+
+  if (S.mode === 'toilet'){
+    if (S.msgs.some(x => x.toilet)) return;
+    m.toilet = true;
+  } else {
+    addExp(dmg(25));
+    S.thrill = clamp(S.thrill + 10);
+    if (checkCaught()){ closeModal(); return office(); }
+  }
+
+  m.state = 'replied';
+  S.replies++;
+  sfxGood();
+
+  if (m.id === 'm1'){ S.favor = clamp(S.favor + 5); S.flags.warned = true; }
+  if (m.id === 'm2'){ S.favor = clamp(S.favor + 10); S.flags.crush = true; S.thrill = clamp(S.thrill + 10); }
+  if (m.id === 'm3'){ S.flags.exam = true; }
+
+  render();
+  openPhone(S.mode);
+}
+
+function closeModal(){
+  $('modal').classList.remove('on');
+  $('modal').innerHTML = '';
+}
+
+/* ================= 被抓 ================= */
+function caughtNow(reason){ S.caught = true; office(reason); }
+
+function office(reason){
+  S.phase = 'office';
+  sfxCaught();
+  scene3d.lookBoard();
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<h2 style="color:#ff8b8b">办公室</h2>' +
+      '<p style="margin-top:8px">' + (reason || '老陈把你的手机放在桌上。屏幕还亮着。') + '</p>' +
+      '<p style="margin-top:8px;color:#8b9aab">他推了推眼镜："说吧，怎么回事。"</p>' +
+      '<button class="btn" data-o="admit">认错</button>' +
+      '<button class="btn" data-o="blame">甩锅给同桌</button>' +
+      '<button class="btn danger" data-o="fight">硬刚</button>' +
+    '</div>';
+  q.classList.add('on');
+  q.querySelectorAll('[data-o]').forEach(b => b.onclick = () => officeChoice(b.getAttribute('data-o')));
+}
+
+function officeChoice(k){
+  let title = '', body = '', flavor = '';
+  if (k === 'admit'){
+    S.strict = clamp(S.strict - 3); S.thrill = clamp(S.thrill - 10); S.flags.admit = true;
+    title = '认错';
+    body = '"老师，我错了。" 你低着头。老陈叹了口气，让你写八百字检讨。';
+    flavor = '你保住了同桌，也保住了自己最后一排靠窗的座位。';
+  } else if (k === 'blame'){
+    S.favor = clamp(S.favor - 25); S.flags.blame = true;
+    title = '甩锅';
+    body = '"是他让我看的。" 你说。老陈叫来了耗子。耗子看了你一眼，什么也没说。';
+    flavor = '从那天起，他再也没跟你说过话。';
+  } else {
+    S.strict = clamp(S.strict + 10); S.thrill = clamp(S.thrill + 20); S.flags.fight = true;
+    title = '硬刚';
+    body = '"我就是在看，怎么了？" 老陈愣住了。第二天，你上了全校通报。';
+    flavor = '很多年以后，还有人记得你。';
+  }
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<h2>' + title + '</h2>' +
+      '<p style="margin-top:8px">' + body + '</p>' +
+      '<div class="flavor">' + flavor + '</div>' +
+      '<button class="btn primary" id="toEnd">继续</button>' +
+    '</div>';
+  $('toEnd').onclick = () => endClass();
+}
+
+/* ================= 结算 ================= */
+function endClass(){
+  S.phase = 'end';
+  closeModal();
+  let rank, red = false, comment = '';
+  const r = S.replies;
+
+  if (S.caught){
+    rank = '当场抓获'; red = true;
+    comment = r >= 2 ? '你回了 ' + r + ' 条消息，代价是这台手机。' : '手机被收走了。晚自习你只能看别人玩。';
+  } else if (r >= 3){ rank = '手机战神'; comment = '三条消息，一条不落。老陈从头到尾没往你这边看一眼。'; }
+  else if (r === 2){ rank = '老手'; comment = '该回的都回了，该装死的都装死了。'; }
+  else if (r === 1){ rank = '半吊子'; comment = '你回了一条，剩下两条在桌上震了一整节课。'; }
+  else { rank = '透明人'; red = true; comment = '你安全地度过了这节课。什么也没发生——也什么都没留下。'; }
+
+  const flavor = [];
+  if (S.flags.heater) flavor.push('三年后，毕业八卦卷第 2 题：「谁把手机塞进了暖气片？」');
+  if (S.flags.relay)  flavor.push('耗子的笔袋里，多了一部不属于他的手机。他什么也没说。');
+  if (S.flags.blame)  flavor.push('你把同桌供了出去。这个选择会跟着你到毕业。');
+  if (S.flags.crush)  flavor.push('「有空。」你回了两个字。后面的故事，在下一节。');
+  if (S.flags.fight)  flavor.push('全校通报。你的名字第一次被念给两千个人听。');
+
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<div class="rank ' + (red ? 'red' : '') + '">' + rank + '</div>' +
+      '<p style="text-align:center;color:#8b9aab;font-size:12px">' + comment + '</p>' +
+      '<div class="rows">' +
+        row('暴露值', S.exposure + ' / 100') +
+        row('回复消息', S.replies + ' / 3') +
+        row('同桌好感', S.favor) +
+        row('老陈严厉', S.strict) +
+        row('剩余激情', S.thrill) +
+        row('手机电量', S.battery + '%') +
+      '</div>' +
+      (flavor.length ? '<div class="flavor">' + flavor.map(f => '· ' + f).join('<br>') + '</div>' : '') +
+      '<button class="btn primary" id="again">再上一节课</button>' +
+    '</div>';
+  q.classList.add('on');
+  $('again').onclick = () => { closeModal(); startGame(); };
+}
+
+function row(k, v){ return '<div class="row"><span>' + k + '</span><span>' + v + '</span></div>'; }
+
+/* ================= 开场 ================= */
+function startGame(){
+  S = initState();
+  renderedLine = -1;
+  render();
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet" style="text-align:center">' +
+      '<div style="font-size:11px;color:#5f7b8f;letter-spacing:4px">3D 原型 · W1</div>' +
+      '<h2 style="font-size:30px;letter-spacing:6px;margin:10px 0 6px">没 收</h2>' +
+      '<p style="color:#8b9aab;font-size:12px">一节数学课 · 9 个节拍 · 45 分钟</p>' +
+      '<div style="text-align:left;margin-top:14px;font-size:12.5px;color:#b9c6d6;line-height:1.9">' +
+        '· 暴露值到 <span style="color:#ff5f5f">100</span>，手机就被没收<br>' +
+        '· <span style="color:#3fe0c6">激情</span>越高，越容易解锁骚操作，也越容易暴露<br>' +
+        '· 目标：不被抓的前提下，<span style="color:#ffcc66">回完三条消息</span><br>' +
+        '· 一直装死虽然安全，但你会成为「透明人」' +
+      '</div>' +
+      '<button class="btn primary" id="go">开始上课</button>' +
+    '</div>';
+  q.classList.add('on');
+  $('go').onclick = () => { closeModal(); startBeat(); };
+}
+
+/* ================= 小控件 ================= */
+function floatNum(v, before){
+  const el = document.createElement('div');
+  el.className = 'float';
+  el.textContent = (v > 0 ? '+' : '') + v + ' 暴露';
+  el.style.color = v > 0 ? '#ff6b6b' : '#3fe0c6';
+  const bar = $('expBar').getBoundingClientRect();
+  el.style.left = (bar.left + bar.width * (before/100)) + 'px';
+  el.style.top = (bar.top - 8) + 'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 1000);
+}
+function say(html){ $('subtitle').innerHTML = html; }
+function toast(msg){
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1750);
+}
+
+/* ================= 启动 ================= */
+const THREE_SOURCES = [
+  'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js',
+  'https://unpkg.com/three@0.149.0/build/three.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js'
+];
+
+function boot(){
+  let ok = false;
+  try{
+    ok = scene3d.init();
+  }catch(e){
+    console.error(e);
+    ok = false;
+  }
+  $('loading').style.display = 'none';
+  if (!ok){
+    $('loading').style.display = 'flex';
+    $('loading').innerHTML = '<div style="text-align:center;line-height:1.9">3D 场景初始化失败<br><span style="font-size:12px;color:#5f7b8f">你的浏览器可能不支持 WebGL</span></div>';
+    return;
+  }
+  startGame();
+}
+
+function loadThreeAt(i){
+  if (i >= THREE_SOURCES.length){
+    $('loading').innerHTML = '<div style="text-align:center;line-height:1.9">3D 引擎加载失败<br><span style="font-size:12px;color:#5f7b8f">需要联网加载 three.js（首次打开约 600KB）</span></div>';
+    return;
+  }
+  const s = document.createElement('script');
+  s.src = THREE_SOURCES[i];
+  s.onload = () => { if (window.THREE) boot(); else loadThreeAt(i+1); };
+  s.onerror = () => loadThreeAt(i+1);
+  document.head.appendChild(s);
+}
+
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+document.addEventListener('click', () => {
+  try{ if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
+}, { once:true });
+
+loadThreeAt(0);
+</script>
+</body>
+</html>

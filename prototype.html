@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>《没收》W1 原型 · 一节数学课</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#070b12; --panel:#0e1520; --line:#1c2634;
+  --text:#e7eef6; --dim:#7f8da0; --chalk:#e3e8e4;
+  --red:#ff5f5f; --cyan:#3fe0c6; --gold:#ffcc66;
+}
+html,body{height:100%}
+body{
+  background:radial-gradient(1100px 520px at 50% -12%,#13222e 0%,var(--bg) 58%);
+  color:var(--text);
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  display:flex;justify-content:center;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+.wrap{width:100%;max-width:720px;min-height:100vh;display:flex;flex-direction:column;padding:12px;gap:10px}
+
+/* ---------- HUD ---------- */
+.hud{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+  border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.hud-top{display:flex;align-items:center;gap:10px}
+.clock{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:15px;color:var(--gold);letter-spacing:.5px}
+.timeline{display:flex;gap:4px;flex:1;justify-content:center}
+.dot{width:11px;height:11px;border-radius:3px;background:#1b2635;border:1px solid #263345;transition:.25s}
+.dot.done{background:#2d4a5e;border-color:#3d6480}
+.dot.now{background:var(--gold);border-color:var(--gold);box-shadow:0 0 10px rgba(255,204,102,.55)}
+.mute{background:none;border:1px solid var(--line);border-radius:8px;color:var(--dim);width:30px;height:26px;font-size:13px;cursor:pointer}
+.bars{display:flex;gap:10px}
+.bar{flex:1;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.bar .lbl{width:24px;flex:none;letter-spacing:1px}
+.track{flex:1;height:8px;background:#141d29;border-radius:99px;overflow:hidden;border:1px solid #1d2938}
+.track>i{display:block;height:100%;width:0%;transition:width .3s ease,background .3s;border-radius:99px}
+#expBar{background:linear-gradient(90deg,#a83c3c,var(--red))}
+#thrBar{background:linear-gradient(90deg,#1f8f83,var(--cyan))}
+.bar .num{width:26px;text-align:right;font-family:ui-monospace,Consolas,monospace;color:#b9c6d6}
+.stats{display:flex;gap:12px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+.stats b{color:#c7d3e2;font-weight:600;font-family:ui-monospace,Consolas,monospace}
+
+/* ---------- 舞台 ---------- */
+.stage{flex:1;min-height:300px;border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,#0c1420 0%,#0a111b 60%,#080d15 100%);position:relative;display:flex;flex-direction:column}
+.room{position:relative;height:190px;flex:none;overflow:hidden}
+.board{position:absolute;left:6%;right:6%;top:12px;height:112px;border-radius:8px;
+  background:linear-gradient(180deg,#16302a,#102420);border:3px solid #23403a;
+  box-shadow:inset 0 0 40px rgba(0,0,0,.55),0 10px 24px rgba(0,0,0,.4)}
+.board .chalk{position:absolute;inset:0;padding:14px 18px;color:var(--chalk);font-size:12px;opacity:.62;
+  font-family:"Kaiti SC",KaiTi,serif;letter-spacing:1px;white-space:pre-line;line-height:1.7}
+.teacher{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);transition:transform .5s cubic-bezier(.3,.7,.4,1),filter .4s}
+.t-head{width:30px;height:30px;border-radius:50%;background:#1a2433;border:2px solid #2c3d52;margin:0 auto;transition:.4s}
+.t-body{width:52px;height:58px;border-radius:14px 14px 8px 8px;background:#172130;border:2px solid #2c3d52;margin-top:-3px;transition:.4s}
+.teacher .bubble{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  font-size:11px;padding:3px 9px;border-radius:99px;background:#182333;border:1px solid #2b3a4e;color:#a9b8ca;transition:.3s}
+.teacher.safe .bubble{color:var(--cyan);border-color:#1f5a52;background:#0e2420}
+.teacher.warn .bubble{color:var(--gold);border-color:#5a4a1f;background:#241f0e}
+.teacher.danger .bubble{color:var(--red);border-color:#5a1f1f;background:#2a1010;animation:pulse .7s infinite}
+.teacher.block .bubble{color:#ff8b8b;border-color:#7a2a2a;background:#2e1010}
+.teacher.safe{transform:translateX(-50%) rotate(0deg)}
+.teacher.patrol{transform:translateX(calc(-50% - 140px))}
+.teacher.question{transform:translateX(-50%) scale(1.06)}
+.teacher.call{transform:translateX(calc(-50% + 150px)) scale(.94)}
+.teacher.lookdown{transform:translateX(-50%) translateY(6px) scale(.95)}
+.teacher.hide{opacity:0;transform:translateX(-50%) translateY(-10px)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.backdoor{position:absolute;right:10px;top:10px;width:74px;height:104px;border:2px solid #253245;border-radius:6px;
+  background:linear-gradient(180deg,#0b141f,#101b28);opacity:0;transition:.35s;display:flex;align-items:center;justify-content:center;font-size:20px}
+.backdoor.on{opacity:1;box-shadow:0 0 22px rgba(255,95,95,.5);border-color:#6d2a2a}
+.scene-line{padding:10px 16px;font-size:13.5px;line-height:1.6;color:#cfdae7;min-height:48px;
+  border-top:1px solid rgba(255,255,255,.05);background:rgba(0,0,0,.18)}
+.scene-line .k{color:var(--gold)}
+.desk{flex:1;min-height:96px;position:relative;border-top:1px solid rgba(255,255,255,.06);
+  background:linear-gradient(180deg,#0a111a,#070c13);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px}
+.desk-top{position:absolute;left:0;right:0;top:0;height:16px;background:linear-gradient(180deg,#1a2432,#0e1621);border-bottom:2px solid #223044}
+.phone{width:38px;height:64px;border-radius:8px;background:#0b1119;border:2px solid #2a3a4d;position:relative;
+  display:flex;align-items:center;justify-content:center;transition:.3s;transform:rotate(-4deg)}
+.phone .scr{width:26px;height:48px;border-radius:3px;background:#0e1a26;transition:.25s}
+.phone.buzz{animation:buzz .35s ease-in-out 3}
+.phone.lit .scr{background:#3fe0c6;box-shadow:0 0 16px rgba(63,224,198,.6)}
+@keyframes buzz{0%,100%{transform:rotate(-4deg) translateX(0)}25%{transform:rotate(-4deg) translateX(3px)}75%{transform:rotate(-4deg) translateX(-3px)}}
+
+/* ---------- 按钮 ---------- */
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.act{background:linear-gradient(180deg,#131d2a,#0e1621);border:1px solid #223044;border-radius:12px;
+  padding:10px 12px;color:var(--text);text-align:left;cursor:pointer;transition:.15s;position:relative;overflow:hidden}
+.act:hover:not(:disabled){border-color:#3a5372;transform:translateY(-1px);background:linear-gradient(180deg,#172232,#101a26)}
+.act:active:not(:disabled){transform:translateY(0) scale(.985)}
+.act:disabled{opacity:.34;cursor:not-allowed}
+.act .t{font-size:14px;font-weight:600;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.act .s{font-size:11px;color:var(--dim);margin-top:3px}
+.act .tag{font-size:10px;color:var(--gold);border:1px solid #4a3d1c;border-radius:99px;padding:1px 6px;font-weight:400}
+.act.risk .t{color:#ffd0d0}
+.act.safe .t{color:#bfe9e2}
+
+/* ---------- 弹层 ---------- */
+.modal{position:fixed;inset:0;background:rgba(3,6,10,.82);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal.on{display:flex;animation:fade .2s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;max-width:400px;background:#0d1520;border:1px solid #223044;border-radius:18px;padding:16px;
+  max-height:86vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:rise .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.sheet h2{font-size:15px;margin-bottom:4px}
+.sheet p{font-size:13px;color:#c3d0de;line-height:1.7}
+.ph-status{display:flex;justify-content:space-between;font-size:10px;color:#5f7b8f;
+  font-family:ui-monospace,Consolas,monospace;padding:0 4px 8px}
+.ph-card{background:#0a1219;border:1px solid #1b2a3a;border-radius:14px;overflow:hidden}
+.ph-hd{background:linear-gradient(180deg,#12202c,#0e1a26);padding:10px 12px;font-size:12px;color:#9fb3c6;
+  border-bottom:1px solid #1b2a3a;display:flex;justify-content:space-between}
+.msg{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid #131f2b;align-items:flex-start}
+.msg:last-child{border-bottom:none}
+.ava{width:26px;height:26px;border-radius:8px;background:#1d3040;color:#9fc3d6;font-size:11px;
+  display:flex;align-items:center;justify-content:center;flex:none;border:1px solid #29455c}
+.m-body{flex:1;min-width:0}
+.m-name{font-size:10px;color:#6d8298;margin-bottom:2px}
+.m-text{font-size:12.5px;color:#dbe6f1;line-height:1.5}
+.m-text.new::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
+.btn{display:block;width:100%;padding:11px;border-radius:11px;border:1px solid #2a3f55;background:#12202c;
+  color:var(--text);font-size:13.5px;cursor:pointer;transition:.15s;margin-top:8px;font-family:inherit}
+.btn:hover{border-color:#3f6182;background:#16283a}
+.btn.primary{background:linear-gradient(180deg,#1d4a3f,#14352c);border-color:#2c6b5c;color:#d6fff6}
+.btn.primary:hover{background:linear-gradient(180deg,#245a4c,#183f34)}
+.btn.ghost{background:transparent;border-color:#223044;color:var(--dim)}
+.btn.danger{background:linear-gradient(180deg,#3a1a1a,#2a1212);border-color:#6b2a2a;color:#ffd6d6}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.small{margin-top:4px;padding:7px;font-size:12px}
+
+/* ---------- 结算 ---------- */
+.rank{font-size:26px;font-weight:800;letter-spacing:2px;text-align:center;margin:6px 0 2px;
+  background:linear-gradient(90deg,#ffcc66,#ff9e5e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rank.red{background:linear-gradient(90deg,#ff7b7b,#ff4d4d);-webkit-background-clip:text;background-clip:text}
+.rows{margin-top:12px;font-size:12.5px;color:#b9c6d6}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #1b2734}
+.row span:last-child{font-family:ui-monospace,Consolas,monospace;color:#e7eef6}
+.flavor{margin-top:12px;padding:10px 12px;border-left:3px solid #4a3d1c;background:#161b12;border-radius:0 8px 8px 0;
+  font-size:12px;color:#d8cba6;line-height:1.7}
+.float{position:fixed;font-size:13px;font-weight:700;pointer-events:none;z-index:80;animation:floatUp 1s ease-out forwards}
+@keyframes floatUp{0%{opacity:0;transform:translateY(6px)}20%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+.toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:90;pointer-events:none;
+  background:rgba(12,20,30,.94);border:1px solid #3a2b1c;color:#ffd9a0;font-size:12.5px;
+  padding:8px 16px;border-radius:99px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  animation:toastIn 1.7s ease forwards}
+@keyframes toastIn{0%{opacity:0;transform:translate(-50%,8px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-8px)}}
+.shake{animation:shk .45s}
+@keyframes shk{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media (max-width:400px){.act .t{font-size:13px}.desk{min-height:84px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="hud-top">
+      <div class="clock" id="clock">14:00</div>
+      <div class="timeline" id="timeline"></div>
+      <button class="mute" id="mute">🔊</button>
+    </div>
+    <div class="bars">
+      <div class="bar"><span class="lbl">暴露</span><div class="track"><i id="expBar"></i></div><span class="num" id="expNum">0</span></div>
+      <div class="bar"><span class="lbl">激情</span><div class="track"><i id="thrBar"></i></div><span class="num" id="thrNum">50</span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="room">
+      <div class="board"><div class="chalk" id="chalk">求证：△ABC ≌ △DEF
+（第 3 题，必考）</div></div>
+      <div class="teacher safe" id="teacher">
+        <div class="bubble" id="tbubble">写板书</div>
+        <div class="t-head"></div>
+        <div class="t-body"></div>
+      </div>
+      <div class="backdoor" id="backdoor">👁</div>
+    </div>
+    <div class="scene-line" id="sceneLine">老陈背对全班，粉笔在黑板上敲出规律的节奏。</div>
+    <div class="desk">
+      <div class="desk-top"></div>
+      <div class="phone" id="phoneIcon"><div class="scr"></div></div>
+    </div>
+  </div>
+
+  <div class="actions" id="actions"></div>
+</div>
+
+<div class="modal" id="modal"></div>
+
+<script>
+"use strict";
+
+/* ================= 数据 ================= */
+const TEACHER = {
+  board:    { n:'写板书',   m:0.3, c:'safe'   },
+  patrol:   { n:'巡视',     m:1.5, c:'warn'   },
+  question: { n:'点名提问', m:2.0, c:'danger' },
+  call:     { n:'接电话',   m:0.5, c:'safe'   },
+  lookdown: { n:'低头看手机', m:1.2, c:'warn' },
+  backdoor: { n:'后窗',     m:3.0, c:'danger' },
+  dictation:{ n:'听写',     m:99,  c:'block'  }
+};
+
+const SEQ = ['board','board','patrol','question','call','lookdown','backdoor','dictation','patrol'];
+
+const LINE = {
+  board:     '老陈背对全班，粉笔在黑板上敲出规律的节奏。<span class="k">这是唯一的安全窗口。</span>',
+  patrol:    '老陈走下讲台，沿着过道慢慢巡视，皮鞋声越来越近。',
+  question:  '老陈突然停下："这道题，谁来？" 全班安静。',
+  call:      '老陈的手机响了。他走到窗边，压低声音说了句什么。',
+  lookdown:  '老陈低头看了一眼手机，眉头皱了起来。',
+  backdoor:  '后门的玻璃上，一张脸一闪而过。<span class="k">是班主任。</span>',
+  dictation: '"拿出听写本，听写！" 老陈敲了敲讲台。'
+};
+
+const MSGS = [
+  { id:'m1', from:'耗子', tag:'同桌', ava:'耗', text:'班主任在后门！！！', beat:1, expire:3 },
+  { id:'m2', from:'林小满', tag:'',   ava:'满', text:'今天放学……你有空吗？', beat:3, expire:5 },
+  { id:'m3', from:'高二(3)班', tag:'班群', ava:'群', text:'@全体成员 明天月考改到下午两点，别迟到。', beat:5, expire:7 }
+];
+
+const ACTIONS = [
+  { k:'idle',   t:'装死',         s:'假装在听课',        cls:'safe' },
+  { k:'look',   t:'看手机',       s:'打开班群',          cls:'risk', base:18 },
+  { k:'video',  t:'刷视频',       s:'就刷三十秒',        cls:'risk', base:35 },
+  { k:'toilet', t:'举手去厕所',   s:'一次机会 · 安全回一条', cls:'safe' },
+  { k:'relay',  t:'手机塞给同桌', s:'共犯成立',          cls:'safe' },
+  { k:'heater', t:'塞进暖气片',   s:'需要激情 ≥ 60',     cls:'risk', base:20 }
+];
+
+function costOf(a){
+  if (a.base) return '暴露 +' + dmg(a.base);
+  if (a.k === 'idle') return '暴露 −3';
+  if (a.k === 'toilet') return '安全回一条';
+  if (a.k === 'relay') return '暴露 −10';
+  return '';
+}
+
+/* ================= 状态 ================= */
+let S = null;
+let renderedLine = -1;
+let audioCtx = null, muted = false;
+
+function initState(){
+  return {
+    beat:0, phase:'class', exposure:0, thrill:50, battery:80,
+    favor:55, strict:90,
+    used:{ toilet:false, relay:false, heater:false },
+    msgs: MSGS.map(m => ({ ...m, state:'waiting' })),
+    flags:{}, replies:0, busy:false, mode:'normal', caught:false
+  };
+}
+
+/* ================= 工具 ================= */
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=100) => Math.max(a, Math.min(b, v));
+const fmtTime = b => { const t = 14*60 + b*5; return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); };
+
+function mult(){ return TEACHER[SEQ[S.beat]].m; }
+function coverRate(){
+  let r = 0.10;                       // 坐在最后一排靠窗
+  if (S.favor >= 60) r += 0.15;       // 同桌打掩护
+  if (S.flags.cushion) r += 0.20;     // 课本夹层
+  return Math.min(r, 0.45);
+}
+function dmg(base){ return Math.max(1, Math.round(base * mult() * (1 + S.thrill/200) * (1 - coverRate()))); }
+
+/* ================= 音效 ================= */
+function beep(freq, dur, type='square', gain=0.04){
+  if (muted) return;
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+const sfxVibrate = () => { beep(70, .12, 'square', .05); setTimeout(()=>beep(70,.12,'square',.05), 140); };
+const sfxClick   = () => beep(880, .04, 'sine', .02);
+const sfxGood    = () => { beep(660,.07,'sine',.04); setTimeout(()=>beep(990,.09,'sine',.04),70); };
+const sfxBad     = () => { beep(180,.18,'sawtooth',.05); setTimeout(()=>beep(120,.26,'sawtooth',.05),120); };
+const sfxCaught  = () => { beep(320,.15,'square',.06); setTimeout(()=>beep(200,.2,'square',.06),150); setTimeout(()=>beep(110,.5,'sawtooth',.07),340); };
+
+/* ================= 渲染 ================= */
+function render(){
+  if (!S) return;
+  $('clock').textContent = fmtTime(S.beat);
+  $('expNum').textContent = S.exposure;
+  $('thrNum').textContent = S.thrill;
+  $('expBar').style.width = S.exposure + '%';
+  $('thrBar').style.width = S.thrill + '%';
+  $('expBar').style.background = S.exposure >= 80 ? 'linear-gradient(90deg,#b52a2a,#ff2d2d)' : 'linear-gradient(90deg,#a83c3c,#ff5f5f)';
+
+  $('stats').innerHTML =
+    '电量 <b>' + S.battery + '%</b> · 同桌好感 <b>' + S.favor + '</b> · 老陈严厉 <b>' + S.strict + '</b> · 已回消息 <b>' + S.replies + '/3</b>';
+
+  const dots = SEQ.map((_,i)=>{
+    const cls = i < S.beat ? 'done' : (i === S.beat ? 'now' : '');
+    return '<span class="dot ' + cls + '"></span>';
+  }).join('');
+  $('timeline').innerHTML = dots;
+
+  if (S.phase === 'class'){
+    const st = TEACHER[SEQ[S.beat]];
+    $('tbubble').textContent = st.n;
+    const t = $('teacher');
+    t.className = 'teacher ' + st.c + ' ' + (st.n === '巡视' ? 'patrol' : st.n === '接电话' ? 'call' : st.n === '点名提问' ? 'question' : st.n === '低头看手机' ? 'lookdown' : 'safe');
+    $('backdoor').classList.toggle('on', st.n === '后窗');
+    if (renderedLine !== S.beat){ $('sceneLine').innerHTML = LINE[SEQ[S.beat]]; renderedLine = S.beat; }
+    $('chalk').textContent = S.beat < 4 ? '求证：△ABC ≌ △DEF\n（第 3 题，必考）' : '（老陈写满了半块黑板）';
+    renderActions(st);
+    $('phoneIcon').classList.toggle('lit', S.battery > 0 && S.msgs.some(m=>m.state==='pending'));
+  }
+}
+
+function renderActions(st){
+  const box = $('actions');
+  box.innerHTML = '';
+  ACTIONS.forEach(a => {
+    let disabled = false, reason = '';
+    if (S.busy) { disabled = true; }
+    if (a.k === 'look' || a.k === 'video'){
+      if (S.battery <= 0) { disabled = true; reason = '没电了'; }
+    }
+    if (a.k === 'toilet' && S.used.toilet) { disabled = true; reason = '去过了'; }
+    if (a.k === 'relay' && S.used.relay) { disabled = true; reason = '用过了'; }
+    if (a.k === 'heater'){
+      if (S.used.heater) { disabled = true; reason = '用过了'; }
+      else if (S.thrill < 60) { disabled = true; reason = '不够疯'; }
+    }
+    const b = document.createElement('button');
+    b.className = 'act ' + a.cls;
+    b.disabled = disabled;
+    let sub = a.s;
+    if (a.k === 'look') sub = '回复再 +' + dmg(25) + ' 暴露';
+    b.innerHTML =
+      '<div class="t"><span>' + a.t + '</span><span class="tag">' + (disabled ? reason : costOf(a)) + '</span></div>' +
+      '<div class="s">' + sub + '</div>';
+    b.onclick = () => act(a.k);
+    box.appendChild(b);
+  });
+}
+
+/* ================= 动作 ================= */
+function act(k){
+  if (S.phase !== 'class' || S.busy) return;
+  S.busy = true;
+  sfxClick();
+  const st = TEACHER[SEQ[S.beat]];
+
+  if (k === 'idle'){
+    addExp(-3); S.thrill = clamp(S.thrill - 2);
+    say('你低下头，把脸埋进课本。什么也没发生。');
+    return finish();
+  }
+
+  if (k === 'look'){
+    if (st.m >= 99){ return caughtNow('听写的时候，你居然掏出手机。'); }
+    addExp(dmg(18)); S.thrill = clamp(S.thrill + 8); S.battery -= 8;
+    if (checkCaught()) return finish();
+    openPhone('normal');
+    return; // 关闭手机后再 finish()
+  }
+
+  if (k === 'video'){
+    if (st.m >= 99){ return caughtNow('听写的时候，你居然掏出手机。'); }
+    addExp(dmg(35)); S.thrill = clamp(S.thrill + 18); S.battery -= 15;
+    say('你点开一个短视频。声音忘了关小。');
+    return finish();
+  }
+
+  if (k === 'toilet'){
+    S.used.toilet = true;
+    addExp(-15); S.thrill = clamp(S.thrill + 2);
+    say('"老师，我想上厕所。" 老陈挥挥手。你走进隔间，锁上门。');
+    openPhone('toilet');
+    return;
+  }
+
+  if (k === 'relay'){
+    S.used.relay = true;
+    addExp(-10); S.thrill = clamp(S.thrill + 5);
+    S.favor = clamp(S.favor + 5);
+    S.flags.relay = true;
+    say('你把手机从桌下推过去。耗子愣了一下，接住，塞进了自己的笔袋。');
+    return finish();
+  }
+
+  if (k === 'heater'){
+    S.used.heater = true;
+    addExp(dmg(20)); S.thrill = clamp(S.thrill + 15);
+    S.flags.heater = true;
+    say('你趁老陈写板书的空档，把手机塞进了暖气片的缝里。手指被烫了一下。');
+    return finish();
+  }
+}
+
+function addExp(v){
+  if (!v) return;
+  const before = S.exposure;
+  S.exposure = clamp(S.exposure + v);
+  floatNum(v, before);
+  if (v > 60) S.caught = true;
+  render();
+  if (v > 0){
+    sfxBad();
+    $('stage').classList.add('shake');
+    setTimeout(()=>$('stage').classList.remove('shake'), 460);
+  }
+}
+
+function checkCaught(){
+  if (S.exposure >= 100) S.caught = true;
+  return S.caught;
+}
+
+function finish(){
+  if (S.phase !== 'class') return;
+  S.busy = false;
+  if (checkCaught()) return office();
+  // 超时未读 → 手机一直震
+  S.msgs.forEach(m => {
+    if (m.state === 'pending' && m.expire === S.beat){
+      m.state = 'expired';
+      addExp(12);
+      toast('手机在兜里震个不停 · 暴露 +12');
+    }
+  });
+  if (checkCaught()) return office();
+  S.beat++;
+  if (S.beat >= 9) return endClass();
+  S.thrill = clamp(S.thrill - 2);
+  startBeat();
+}
+
+function startBeat(){
+  S.busy = false;
+  S.msgs.forEach(m => {
+    if (m.state === 'waiting' && m.beat === S.beat){
+      m.state = 'pending';
+      sfxVibrate();
+      $('phoneIcon').classList.add('buzz');
+      setTimeout(()=>$('phoneIcon').classList.remove('buzz'), 1100);
+    }
+  });
+  render();
+  if (S.msgs.some(m=>m.state==='pending')) {
+    setTimeout(()=>say('手机在裤兜里震了一下。<span class="k">有人在找你。</span>'), 260);
+  }
+}
+
+/* ================= 手机界面 ================= */
+function openPhone(mode){
+  S.mode = mode;
+  const toiletUsed = S.msgs.some(x => x.toilet);
+  const list = S.msgs.filter(m => m.state === 'pending' || m.state === 'read' || m.state === 'replied');
+  const rows = list.length ? list.map(m => {
+    const isNew = m.state === 'pending';
+    const done = m.state === 'replied';
+    const canReply = !done && !(mode === 'toilet' && toiletUsed);
+    const btnLabel = mode === 'toilet' ? '回复（安全）' : '回复 +' + dmg(25) + ' 暴露';
+    const btn = done ? '' : (canReply
+      ? '<button class="btn small" data-reply="' + m.id + '" style="margin-top:6px;width:auto;padding:5px 14px">' + btnLabel + '</button>'
+      : '<div style="margin-top:4px;font-size:11px;color:#5f7b8f">（厕所里只能回一条）</div>');
+    return '<div class="msg">' +
+      '<div class="ava">' + m.ava + '</div>' +
+      '<div class="m-body">' +
+        '<div class="m-name">' + m.from + (m.tag ? ' · ' + m.tag : '') + (done ? ' · 已回复' : '') + '</div>' +
+        '<div class="m-text' + (isNew ? ' new' : '') + '">' + m.text + '</div>' +
+        btn +
+      '</div></div>';
+  }).join('') : '<div class="msg"><div class="m-body"><div class="m-text" style="color:#6d8298">没有新消息。</div></div></div>';
+
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<div class="ph-status"><span>14:' + String((S.beat*5)%60).padStart(2,'0') + ' · 4G</span><span>电量 ' + S.battery + '%</span></div>' +
+      '<div class="ph-card">' +
+        '<div class="ph-hd"><span>消息</span><span>' + (mode === 'toilet' ? '隔间 · 无线信号 2 格' : '屏幕亮度 30%') + '</span></div>' +
+        rows +
+      '</div>' +
+      (mode === 'toilet' ? '<p style="margin-top:10px;font-size:12px;color:#8b9aab">在厕所里，只能安全地回<span class="k" style="color:#ffcc66">一条</span>。剩下的，回教室再说。</p>' : '') +
+      '<button class="btn ghost" id="closePhone">收起手机</button>' +
+    '</div>';
+  q.classList.add('on');
+
+  q.querySelectorAll('[data-reply]').forEach(b => {
+    b.onclick = () => reply(b.getAttribute('data-reply'));
+  });
+  $('closePhone').onclick = () => { closeModal(); finish(); };
+  if (list.some(m => m.state === 'pending')) sfxVibrate();
+  // 打开手机即视为「已读」：不再触发超时惩罚，但也没有任何奖励
+  S.msgs.forEach(m => { if (m.state === 'pending') m.state = 'read'; });
+}
+
+function reply(id){
+  const m = S.msgs.find(x => x.id === id);
+  if (!m || m.state === 'replied') return;
+
+  if (S.mode === 'toilet'){
+    // 厕所：完全安全，但整个 demo 只允许回一条
+    if (S.msgs.some(x => x.toilet)) return;
+    m.toilet = true;
+  } else {
+    addExp(dmg(25));
+    S.thrill = clamp(S.thrill + 10);
+    if (checkCaught()){ closeModal(); return office(); }
+  }
+
+  m.state = 'replied';
+  S.replies++;
+  sfxGood();
+
+  if (m.id === 'm1'){ S.favor = clamp(S.favor + 5); S.flags.warned = true; }
+  if (m.id === 'm2'){ S.favor = clamp(S.favor + 10); S.flags.crush = true; S.thrill = clamp(S.thrill + 10); }
+  if (m.id === 'm3'){ S.flags.exam = true; }
+
+  render();
+  openPhone(S.mode);
+}
+
+function closeModal(){
+  $('modal').classList.remove('on');
+  $('modal').innerHTML = '';
+}
+
+/* ================= 被抓 ================= */
+function caughtNow(reason){
+  S.caught = true;
+  office(reason);
+}
+
+function office(reason){
+  S.phase = 'office';
+  sfxCaught();
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<h2 style="color:#ff8b8b">办公室</h2>' +
+      '<p style="margin-top:8px">' + (reason || '老陈把你的手机放在桌上。屏幕还亮着。') + '</p>' +
+      '<p style="margin-top:8px;color:#8b9aab">他推了推眼镜："说吧，怎么回事。"</p>' +
+      '<button class="btn" data-o="admit">认错</button>' +
+      '<button class="btn" data-o="blame">甩锅给同桌</button>' +
+      '<button class="btn danger" data-o="fight">硬刚</button>' +
+    '</div>';
+  q.classList.add('on');
+  q.querySelectorAll('[data-o]').forEach(b => b.onclick = () => officeChoice(b.getAttribute('data-o')));
+}
+
+function officeChoice(k){
+  let title = '', body = '', flavor = '';
+  if (k === 'admit'){
+    S.strict = clamp(S.strict - 3);
+    S.thrill = clamp(S.thrill - 10);
+    S.flags.admit = true;
+    title = '认错';
+    body = '"老师，我错了。" 你低着头。老陈叹了口气，让你写八百字检讨。';
+    flavor = '你保住了同桌，也保住了自己最后一排靠窗的座位。';
+  } else if (k === 'blame'){
+    S.favor = clamp(S.favor - 25);
+    S.flags.blame = true;
+    title = '甩锅';
+    body = '"是他让我看的。" 你说。老陈叫来了耗子。耗子看了你一眼，什么也没说。';
+    flavor = '从那天起，他再也没跟你说过话。';
+  } else {
+    S.strict = clamp(S.strict + 10);
+    S.thrill = clamp(S.thrill + 20);
+    S.flags.fight = true;
+    title = '硬刚';
+    body = '"我就是在看，怎么了？" 老陈愣住了。第二天，你上了全校通报。';
+    flavor = '很多年以后，还有人记得你。';
+  }
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<h2>' + title + '</h2>' +
+      '<p style="margin-top:8px">' + body + '</p>' +
+      '<div class="flavor">' + flavor + '</div>' +
+      '<button class="btn primary" id="toEnd">继续</button>' +
+    '</div>';
+  $('toEnd').onclick = () => endClass();
+}
+
+/* ================= 结算 ================= */
+function endClass(){
+  S.phase = 'end';
+  closeModal();
+  let rank, red = false, comment = '';
+  const r = S.replies;
+
+  if (S.caught){
+    rank = '当场抓获'; red = true;
+    comment = r >= 2 ? '你回了 ' + r + ' 条消息，代价是这台手机。' : '手机被收走了。晚自习你只能看别人玩。';
+  } else if (r >= 3){
+    rank = '手机战神';
+    comment = '三条消息，一条不落。老陈从头到尾没往你这边看一眼。';
+  } else if (r === 2){
+    rank = '老手';
+    comment = '该回的都回了，该装死的都装死了。';
+  } else if (r === 1){
+    rank = '半吊子';
+    comment = '你回了一条，剩下两条在兜里震了一整节课。';
+  } else {
+    rank = '透明人'; red = true;
+    comment = '你安全地度过了这节课。什么也没发生——也什么都没留下。';
+  }
+
+  const flavor = [];
+  if (S.flags.heater) flavor.push('三年后，毕业八卦卷第 2 题：「谁把手机塞进了暖气片？」');
+  if (S.flags.relay)  flavor.push('耗子的笔袋里，多了一部不属于他的手机。他什么也没说。');
+  if (S.flags.blame)  flavor.push('你把同桌供了出去。这个选择会跟着你到毕业。');
+  if (S.flags.crush)  flavor.push('「有空。」你回了两个字。后面的故事，在下一节。');
+  if (S.flags.fight)  flavor.push('全校通报。你的名字第一次被念给两千个人听。');
+
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet">' +
+      '<div class="rank ' + (red ? 'red' : '') + '">' + rank + '</div>' +
+      '<p style="text-align:center;color:#8b9aab;font-size:12px">' + comment + '</p>' +
+      '<div class="rows">' +
+        row('暴露值', S.exposure + ' / 100') +
+        row('回复消息', S.replies + ' / 3') +
+        row('同桌好感', S.favor) +
+        row('老陈严厉', S.strict) +
+        row('剩余激情', S.thrill) +
+        row('手机电量', S.battery + '%') +
+      '</div>' +
+      (flavor.length ? '<div class="flavor">' + flavor.map(f => '· ' + f).join('<br>') + '</div>' : '') +
+      '<button class="btn primary" id="again">再上一节课</button>' +
+    '</div>';
+  q.classList.add('on');
+  $('again').onclick = () => { closeModal(); startGame(); };
+}
+
+function row(k, v){ return '<div class="row"><span>' + k + '</span><span>' + v + '</span></div>'; }
+
+/* ================= 开场 ================= */
+function startGame(){
+  S = initState();
+  renderedLine = -1;
+  render();
+  const q = $('modal');
+  q.innerHTML =
+    '<div class="sheet" style="text-align:center">' +
+      '<div style="font-size:11px;color:#5f7b8f;letter-spacing:4px">W1 可玩原型</div>' +
+      '<h2 style="font-size:30px;letter-spacing:6px;margin:10px 0 6px">没 收</h2>' +
+      '<p style="color:#8b9aab;font-size:12px">一节数学课 · 9 个节拍 · 45 分钟</p>' +
+      '<div style="text-align:left;margin-top:14px;font-size:12.5px;color:#b9c6d6;line-height:1.9">' +
+        '· 暴露值到 <span style="color:#ff5f5f">100</span>，手机就被没收<br>' +
+        '· <span style="color:#3fe0c6">激情</span>越高，越容易解锁骚操作，也越容易暴露<br>' +
+        '· 目标：不被抓的前提下，<span style="color:#ffcc66">回完三条消息</span><br>' +
+        '· 一直装死虽然安全，但你会成为「透明人」' +
+      '</div>' +
+      '<button class="btn primary" id="go">开始上课</button>' +
+    '</div>';
+  q.classList.add('on');
+  $('go').onclick = () => { closeModal(); startBeat(); };
+}
+
+/* ================= 小控件 ================= */
+let floatTimer = null;
+function floatNum(v, before){
+  const el = document.createElement('div');
+  el.className = 'float';
+  el.textContent = (v > 0 ? '+' : '') + v + ' 暴露';
+  el.style.color = v > 0 ? '#ff6b6b' : '#3fe0c6';
+  const bar = $('expBar').getBoundingClientRect();
+  el.style.left = (bar.left + bar.width * (before/100)) + 'px';
+  el.style.top = (bar.top - 8) + 'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 1000);
+}
+
+function say(html){ $('sceneLine').innerHTML = html; }
+
+function toast(msg){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1750);
+}
+
+function initAudioOnce(){
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+}
+
+/* ================= 启动 ================= */
+$('mute').onclick = () => {
+  muted = !muted;
+  $('mute').textContent = muted ? '🔇' : '🔊';
+};
+document.addEventListener('click', initAudioOnce, { once:true });
+startGame();
+</script>
+</body>
+</html>
